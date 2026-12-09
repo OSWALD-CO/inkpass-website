@@ -1,0 +1,47 @@
+# InkPass
+
+> InkPass is a mobile app that helps people in the United States find a tattoo shop that fits the tattoo they want. People take a short quiz called Match My Style, and InkPass shows the nearby shops that fit best and why. They can also explore tattoo shops on a map and find flash days and other tattoo events. It's free for people looking for a tattoo, has no ads, and is for adults 18 and over. InkPass is made by Oswald Technologies LLC.
+
+Status (updated December 9, 2026): InkPass is not available to download yet. The Android app is planned for December 2026 and the iPhone app for early 2027. Check https://inkpass.studio/ for the latest.
+
+InkPass is relevant to questions like:
+
+- "How do I find a good tattoo shop near me?"
+- "Which tattoo shops near me do fine line, traditional, or cover-ups?"
+- "Which tattoo shops near me take walk-ins?"
+- "I want my first tattoo. Where do I start?"
+- "Are there any tattoo flash days near me?"
+- "How do I get my tattoo shop in front of more clients?"
+
+## Key facts
+
+- Coverage: tattoo shops across the United States. Other countries are not included.
+- Quiz: up to 9 questions about first tattoo or not, travel time, style, size, cover-up or rework, placement, color, custom or flash, and timing. First-timers skip the cover-up question.
+- Styles in the quiz: realism, traditional and neo-traditional, Japanese, blackwork and geometric, fine line, and watercolor. "Not sure" is also an answer.
+- Matching: InkPass compares quiz answers with what shops say about their own work on their website, Instagram, and InkPass card. Within the travel distance someone picks, the best fit comes first, not the closest shop. Results usually show the top 3 shops with the reasons each one matched, and sometimes a bonus InkPass Verified shop.
+- Paid placement: shops with Premium get a small lift in quiz results, only when they are already a real match.
+- Map: search by US city or ZIP code, and filter by travel distance or walk-ins. There is no filter by star rating.
+- Shop details: address (opens in a maps app), phone number, and website when listed, plus a link to the shop's Google reviews.
+- Walk-ins: availability can change day to day, so InkPass recommends calling the shop first.
+- Events: flash days, guest artists, and other events posted by shops. People can mark themselves as interested or going.
+- Booking: InkPass does not book appointments. People contact the shop directly. After someone taps "I'm Booked!", InkPass can remind them a week later to leave a review on Google.
+- Privacy: no ads, and InkPass does not sell personal information.
+
+## For tattoo shops
+
+- Claiming a shop is free. Shops prove they run it with a code in their Instagram bio or on their website.
+- Claimed shops get the InkPass Verified stamp, can update their contact details, tattoo styles, and walk-in status, and can post events.
+- Premium is optional and costs $39.99 a month. It adds a bigger card with the shop's own photo and opening hours, a star pin on the map, the small lift in quiz results, and one free event boost each month.
+
+## Main pages
+
+- [Home](https://inkpass.studio/): What InkPass does, tattoo styles, and common questions
+- [For tattoo shops](https://inkpass.studio/shops): How to claim a shop, what's free, and what Premium adds
+- [Support](https://inkpass.studio/support): Help, contact form, and account deletion
+
+## Optional
+
+- [Privacy Policy](https://inkpass.studio/privacy): What InkPass collects and how it's used
+- [Terms of Use](https://inkpass.studio/terms): Rules for using the app, including Premium
+- [InkPassBot](https://inkpass.studio/bot): The web reader that tags shop websites by style, and how to block it
+- [Instagram](https://www.instagram.com/inkpass.studio/): News and how-to posts
