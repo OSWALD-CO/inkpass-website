@@ -46,6 +46,10 @@
       <h2>Most opened, missing a link</h2>
       <p>Find the shop's Instagram or own website and add it. If it has neither, choose "Nothing found" and we won't ask again for 6 months.</p>
     </section>
+    <section id="closed" hidden>
+      <h2>Looks closed</h2>
+      <p>Two or more signs say these shops may have closed, and nothing says they're open. The quiz has stopped suggesting them; they're still on the map. Check the links: if the shop is still working, choose "Still open" and the quiz uses it again.</p>
+    </section>
     <section id="research" hidden>
       <h2>All shops to fill in</h2>
       <p>These have no website or Instagram, or the one on file gave us no styles (often a dead link). Towns with the most shops come first. Check the name and city match, then add the Instagram, the website or both. Press Enter to save and move on. Use regular search or the shop's own pages, not Google Maps.</p>
@@ -178,6 +182,7 @@
         var where = s.name + ' ' + (s.city || '') + ' ' + s.state;
         if (s.facebook) { span.appendChild(link(s.facebook, 'Facebook page')); }
         if (s.website && s.website !== s.facebook) { span.appendChild(link(s.website, 'Link on file')); }
+        if (s.igGuess) { span.appendChild(link('https://www.instagram.com/' + s.igGuess + '/', 'Maybe @' + s.igGuess + ' (same name, check it)')); }
         span.appendChild(search('tattoo ' + where));
         span.appendChild(search('site:instagram.com ' + where, 'Search Instagram'));
         return span;
@@ -207,6 +212,21 @@
             { label: 'Save', count: true, body: { action: 'save', shopId: s.id }, done: 'Saved.' },
             { label: 'Nothing found', count: true, quiet: true, body: { action: 'nothing', shopId: s.id }, done: "Noted. We won't ask again for 6 months." },
             { label: 'Closed or not a tattoo shop', quiet: true, confirm: 'Take ' + s.name + ' out of the app?', body: { action: 'hide', shopId: s.id }, done: 'Taken out of the app.' }
+          ]);
+      }
+
+      var SIGNS = {
+        instagram_quiet: 'No Instagram post in over a year',
+        website_dead: "Website doesn't answer",
+        reported_closed: 'A customer reported it closed'
+      };
+      function closedCard(parent, s) {
+        var why = (s.closed_signs || []).map(function (k) { return SIGNS[k] || k; }).join(' · ');
+        var ig = s.instagram ? link('https://www.instagram.com/' + s.instagram + '/', 'Instagram @' + s.instagram) : null;
+        card(parent, s.name, [s.address, phone(s.phone), why, ig, lookups(s)], {},
+          [
+            { label: 'Still open', body: { action: 'still_open', shopId: s.id }, done: 'Thanks. The quiz uses it again.' },
+            { label: 'Closed', quiet: true, confirm: 'Take ' + s.name + ' out of the app?', body: { action: 'hide', shopId: s.id }, done: 'Taken out of the app.' }
           ]);
       }
 
@@ -256,7 +276,8 @@
         var states = Object.keys(r.progress.states).sort(function (a, b) {
           return (b === 'MO') - (a === 'MO') || (a < b ? -1 : 1);
         });
-        summary.textContent = r.tips.length + states.length ? 'Everything you save goes live right away.' : 'Nothing to review right now.';
+        r.closed = r.closed || [];
+        summary.textContent = r.tips.length + states.length + r.closed.length ? 'Everything you save goes live right away.' : 'Nothing to review right now.';
         states.forEach(function (s) {
           var o = el('option', s + ' (' + r.progress.states[s] + ' left)');
           o.value = s;
@@ -266,7 +287,7 @@
         onPage = r.shops.map(function (s) { return s.id; });
         document.getElementById('research').hidden = !states.length;
         if (states.length) { loadMore(); }
-        [['tips', tipCard], ['shops', shopCard]].forEach(function (s) {
+        [['tips', tipCard], ['shops', shopCard], ['closed', closedCard]].forEach(function (s) {
           var section = document.getElementById(s[0]);
           section.hidden = !r[s[0]].length;
           r[s[0]].forEach(function (x) { s[1](section, x); });
