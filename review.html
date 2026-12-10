@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Shop review — InkPass</title>
+  <meta name="theme-color" content="#1A1A1A">
+  <link rel="icon" href="/assets/icon-512.png">
+  <link rel="stylesheet" href="/assets/style.css">
+  <style>
+    .item { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin: 14px 0; }
+    .item h3 { margin: 0 0 4px; font-size: 19px; }
+    .item p { margin: 0 0 6px; color: var(--muted); font-size: 15px; }
+    .item .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 12px 0; }
+    .item label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+    .item input { font: 16px/1.4 var(--ui); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; width: 100%; }
+    .item .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .item button { font: 600 15px var(--ui); color: var(--text); background: var(--crimson); border: 1px solid var(--crimson); border-radius: 8px; padding: 10px 18px; cursor: pointer; }
+    .item button.quiet { background: none; border-color: var(--border); }
+    .item button:disabled { opacity: 0.5; cursor: default; }
+    .item .status { margin: 10px 0 0; color: var(--text); }
+    .item.done { opacity: 0.55; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/"><img src="/assets/wordmark.svg" alt="InkPass"></a>
+  </header>
+
+  <main class="doc">
+    <h1>Shop review</h1>
+    <p class="updated" id="summary" role="status">Loading…</p>
+    <section id="tips" hidden>
+      <h2>Customer tips</h2>
+      <p>Open each link and make sure it belongs to that shop (same name, city, address or phone). Only save it if you're sure: a shop's owner proves who they are through these links.</p>
+    </section>
+    <section id="shops" hidden>
+      <h2>Most opened, missing a link</h2>
+      <p>Find the shop's Instagram or own website and add it. If it has neither, choose "Nothing found" and we won't ask again for 6 months.</p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var ENDPOINT = 'https://plqxyqeqbwyzvebxkopr.supabase.co/functions/v1/shop-tips';
+      var token = location.hash.slice(1);
+      var summary = document.getElementById('summary');
+      var ERRORS = {
+        invalid_name: "Enter the shop's name.",
+        invalid_address: 'Enter the street address, city and state.',
+        address_not_found: "That address wasn't found. Check the street, city and state.",
+        invalid_phone: 'Enter a 10-digit US phone number, or leave it blank.',
+        invalid_website: "Use the shop's own website, not Facebook or a directory.",
+        invalid_instagram: 'Enter an Instagram name, like @theshop.',
+        no_link: 'Add an Instagram or a website.',
+        no_channel: 'Add an Instagram or a website.',
+        expired: "This link has expired. Use the one in this week's email."
+      };
+
+      function call(body) {
+        body.token = token;
+        return fetch(ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        }).then(function (r) { return r.json(); });
+      }
+
+      function el(tag, text, className) {
+        var e = document.createElement(tag);
+        if (text) { e.textContent = text; }
+        if (className) { e.className = className; }
+        return e;
+      }
+
+      // Only http(s) addresses become links; everything shown was typed by someone.
+      function link(href, text) {
+        var a = el('a', text);
+        if (/^https?:\/\//i.test(href)) { a.href = href; }
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        return a;
+      }
+
+      function card(parent, title, lines, values, actions) {
+        var box = el('div', '', 'item');
+        box.appendChild(el('h3', title));
+        lines.forEach(function (l) {
+          if (!l) { return; }
+          var p = el('p');
+          p.appendChild(typeof l === 'string' ? document.createTextNode(l) : l);
+          box.appendChild(p);
+        });
+        var fields = el('div', '', 'fields');
+        var inputs = {};
+        Object.keys(values).forEach(function (key) {
+          var label = el('label', key.charAt(0).toUpperCase() + key.slice(1));
+          var input = el('input');
+          input.value = values[key] || '';
+          input.autocapitalize = 'off';
+          input.spellcheck = false;
+          label.appendChild(input);
+          fields.appendChild(label);
+          inputs[key] = input;
+        });
+        box.appendChild(fields);
+        var row = el('div', '', 'actions');
+        var status = el('p', '', 'status');
+        status.setAttribute('role', 'status');
+        actions.forEach(function (a) {
+          var b = el('button', a.label, a.quiet ? 'quiet' : '');
+          b.type = 'button';
+          b.onclick = function () {
+            var body = Object.assign({}, a.body);
+            if (!a.quiet) {
+              Object.keys(inputs).forEach(function (k) { body[k] = inputs[k].value; });
+            }
+            setDisabled(true);
+            status.textContent = 'Saving…';
+            call(body).then(function (r) {
+              if (r.ok) {
+                status.textContent = a.done;
+                box.classList.add('done');
+                return;
+              }
+              setDisabled(false);
+              status.textContent = r.error === 'already_listed' && r.shop
+                ? 'Already on our list: ' + r.shop.name + ', ' + (r.shop.address || '')
+                : ERRORS[r.error] || "That didn't save. Try again.";
+            }).catch(function () {
+              setDisabled(false);
+              status.textContent = "That didn't save. Check your connection and try again.";
+            });
+          };
+          row.appendChild(b);
+        });
+        function setDisabled(v) {
+          row.querySelectorAll('button').forEach(function (b) { b.disabled = v; });
+        }
+        box.appendChild(row);
+        box.appendChild(status);
+        parent.appendChild(box);
+      }
+
+      function search(words) {
+        return link('https://www.google.com/search?q=' + encodeURIComponent(words), 'Search the web');
+      }
+
+      function tipCard(parent, t) {
+        var dismiss = { label: 'Not right', quiet: true, body: { action: 'dismiss', tipId: t.id }, done: 'Dismissed.' };
+        var ig = t.instagram ? link('https://www.instagram.com/' + t.instagram + '/', 'Open @' + t.instagram) : null;
+        var web = t.website ? link(t.website, 'Open ' + t.website) : null;
+        if (t.shop) {
+          card(parent, t.shop.name, [t.shop.address, t.shop.phone, ig, web],
+            { instagram: t.instagram, website: t.website },
+            [{ label: 'It matches, save', body: { action: 'save', shopId: t.shop_id, tipId: t.id }, done: 'Saved.' }, dismiss]);
+          return;
+        }
+        card(parent, t.shop_name + ' (new shop)',
+          [t.place, ig, web, search(t.shop_name + ' tattoo ' + t.place), "Take the address and phone from the shop's own page, not from a map."],
+          { name: t.shop_name, address: '', phone: '', instagram: t.instagram, website: t.website },
+          [{ label: 'Add this shop', body: { action: 'add', tipId: t.id }, done: 'Added. It shows in the app now.' }, dismiss]);
+      }
+
+      function shopCard(parent, s) {
+        card(parent, s.name,
+          [s.address, s.phone, 'Opened ' + s.views + (Number(s.views) === 1 ? ' time' : ' times') + ' in 4 weeks', search(s.name + ' tattoo ' + s.address)],
+          { instagram: '', website: '' },
+          [
+            { label: 'Save', body: { action: 'save', shopId: s.id }, done: 'Saved.' },
+            { label: 'Nothing found', quiet: true, body: { action: 'nothing', shopId: s.id }, done: "Noted. We won't ask again for 6 months." }
+          ]);
+      }
+
+      if (!token) {
+        summary.textContent = 'Open this page from the link in your weekly email.';
+        return;
+      }
+      call({ action: 'list' }).then(function (r) {
+        if (r.error) {
+          summary.textContent = ERRORS[r.error] || "Couldn't load the list. Try again in a minute.";
+          return;
+        }
+        summary.textContent = r.tips.length + r.shops.length ? 'Everything you save goes live right away.' : 'Nothing to review right now.';
+        [['tips', tipCard], ['shops', shopCard]].forEach(function (s) {
+          var section = document.getElementById(s[0]);
+          section.hidden = !r[s[0]].length;
+          r[s[0]].forEach(function (x) { s[1](section, x); });
+        });
+      }).catch(function () {
+        summary.textContent = "Couldn't load the list. Check your connection and reload.";
+      });
+    })();
+  </script>
+</body>
+</html>
