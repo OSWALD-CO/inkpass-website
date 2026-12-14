@@ -28,6 +28,10 @@
     .bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
     .bar select, #more { font: 600 16px var(--ui); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
     #more { cursor: pointer; margin-top: 8px; }
+    #check .item h3 { font-size: 24px; }
+    #check .item .actions button { min-width: 150px; }
+    #check kbd { font: 600 13px var(--ui); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; margin-left: 6px; opacity: 0.8; }
+    #check .yes { background: #2E7D32; border-color: #2E7D32; }
   </style>
 </head>
 <body>
@@ -49,6 +53,15 @@
     <section id="closed" hidden>
       <h2>Looks closed</h2>
       <p>Two or more signs say these shops may have closed, and nothing says they're open. The quiz has stopped suggesting them; they're still on the map. Check the links: if the shop is still working, choose "Still open" and the quiz uses it again.</p>
+    </section>
+    <section id="check" hidden>
+      <h2>Is this a tattoo shop?</h2>
+      <p>Nothing else vouches for these listings: no tattoo word in the name, and no website or Instagram of theirs that talks about tattoos. Press <kbd>W</kbd> to search the web or <kbd>F</kbd> for its Facebook page, then <kbd>Y</kbd> if it's a tattoo shop, <kbd>N</kbd> to take it out of the app, <kbd>S</kbd> to skip, <kbd>U</kbd> to undo. Use web search and the shop's own pages, not Google Maps (its terms don't allow checking a listings list against it).</p>
+      <div class="bar">
+        <label>State <select id="checkState"></select></label>
+        <span id="checkToday" role="status"></span>
+      </div>
+      <div id="checkCard"></div>
     </section>
     <section id="research" hidden>
       <h2>All shops to fill in</h2>
@@ -264,10 +277,163 @@
         loadMore();
       };
 
+      // "Is this a tattoo shop?": one listing at a time, answered with keys.
+      var check = {
+        section: document.getElementById('check'),
+        state: document.getElementById('checkState'),
+        box: document.getElementById('checkCard'),
+        queue: [], skipped: [], last: null, today: 0, loading: false, current: null, empty: false
+      };
+      function checkCount(n) {
+        check.today += n;
+        document.getElementById('checkToday').textContent = check.today + (check.today === 1 ? ' listing' : ' listings') + ' checked today';
+      }
+      function checkFill() {
+        var state = check.state.value;
+        if (check.loading || check.empty || !state) { return; }
+        check.loading = true;
+        // Answered listings drop out on the server; send the rest we already have.
+        var skip = check.skipped.concat(check.queue.map(function (s) { return s.id; }));
+        if (check.current) { skip.push(check.current.id); }
+        call({ action: 'confirm_list', state: state, skip: skip.slice(-1000) }).then(function (r) {
+          check.loading = false;
+          if (state !== check.state.value) { checkFill(); return; }
+          if (!r.shops) { return; }
+          // Nothing more in this state: stop asking until the state changes.
+          check.empty = r.shops.length === 0;
+          r.shops.forEach(function (s) { check.queue.push(s); });
+          if (!check.current) { checkShow(); }
+        }).catch(function () { check.loading = false; });
+      }
+      function webSearch(s) {
+        return 'https://www.google.com/search?q=' + encodeURIComponent(s.name + ' ' + (s.city || '') + ' ' + s.state);
+      }
+      function checkShow(message) {
+        check.current = check.queue.shift() || null;
+        if (check.queue.length < 5) { checkFill(); }
+        check.box.textContent = '';
+        var s = check.current;
+        var box = el('div', '', 'item');
+        if (!s) {
+          box.appendChild(el('p', check.loading ? 'Loading…' : 'Nothing left to check in this state.'));
+          if (message) { box.appendChild(el('p', message, 'status')); }
+          check.box.appendChild(box);
+          return;
+        }
+        box.appendChild(el('h3', s.name));
+        box.appendChild(el('p', [s.address, phone(s.phone)].filter(Boolean).join(' · ')));
+        var links = el('p', '', 'links');
+        links.appendChild(link(webSearch(s), 'Search the web (W)'));
+        if (s.facebook) { links.appendChild(link(s.facebook, 'Facebook page (F)')); }
+        if (s.website) { links.appendChild(link(s.website, 'Website on file')); }
+        if (s.instagram) { links.appendChild(link('https://www.instagram.com/' + s.instagram + '/', 'Instagram @' + s.instagram)); }
+        box.appendChild(links);
+        var row = el('div', '', 'actions');
+        [['Tattoo shop', 'Y', 'yes', function () { checkAnswer(true); }],
+         ['Not a tattoo shop', 'N', '', function () { checkAnswer(false); }],
+         ['Skip', 'S', 'quiet', checkSkip],
+         ['Undo', 'U', 'quiet', checkUndo]].forEach(function (b) {
+          var button = el('button', b[0], b[2]);
+          button.type = 'button';
+          button.appendChild(el('kbd', b[1]));
+          button.onclick = b[3];
+          if (b[1] === 'U') { button.disabled = !check.last; }
+          row.appendChild(button);
+        });
+        box.appendChild(row);
+        box.appendChild(el('p', message || '', 'status'));
+        check.box.appendChild(box);
+      }
+      function checkAnswer(tattoo) {
+        var s = check.current;
+        if (!s) { return; }
+        check.skipped.push(s.id);
+        checkShow(tattoo ? 'Kept ' + s.name + '.' : 'Took ' + s.name + ' out of the app.');
+        call({ action: 'confirm', shopId: s.id, tattoo: tattoo }).then(function (r) {
+          if (r.ok) {
+            check.last = s;
+            checkCount(1);
+            var undo = check.box.querySelector('button:last-child');
+            if (undo) { undo.disabled = false; }
+            return;
+          }
+          checkPutBack(s, ERRORS[r.error] || "That didn't save, so " + s.name + ' is back. Try again.');
+        }).catch(function () {
+          checkPutBack(s, "That didn't save, so " + s.name + ' is back. Check your connection.');
+        });
+      }
+      // Shows s again, keeping whatever listing is on screen next in line.
+      function checkPutBack(s, message) {
+        if (check.current) { check.queue.unshift(check.current); }
+        check.queue.unshift(s);
+        checkShow(message);
+      }
+      function checkSkip() {
+        if (check.current) {
+          check.skipped.push(check.current.id);
+          checkShow('Skipped ' + check.current.name + '.');
+        }
+      }
+      function checkUndo() {
+        var s = check.last;
+        if (!s) { return; }
+        check.last = null;
+        call({ action: 'unconfirm', shopId: s.id }).then(function (r) {
+          if (!r.ok) { throw new Error(r.error); }
+          checkCount(-1);
+          checkPutBack(s, 'Undone. ' + s.name + ' is back.');
+        }).catch(function () {
+          check.last = s;
+          if (check.current) { check.queue.unshift(check.current); }
+          checkShow("Undo didn't go through. Try again.");
+        });
+      }
+      document.addEventListener('keydown', function (e) {
+        if (check.section.hidden || e.ctrlKey || e.metaKey || e.altKey) { return; }
+        var t = e.target.tagName;
+        if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') { return; }
+        var k = e.key.toLowerCase();
+        var s = check.current;
+        if (k === 'u') { checkUndo(); e.preventDefault(); return; }
+        if (!s) { return; }
+        if (k === 'y') { checkAnswer(true); }
+        else if (k === 'n') { checkAnswer(false); }
+        else if (k === 's') { checkSkip(); }
+        else if (k === 'w') { window.open(webSearch(s), '_blank', 'noopener'); }
+        else if (k === 'f' && s.facebook && /^https?:\/\//i.test(s.facebook)) { window.open(s.facebook, '_blank', 'noopener'); }
+        else { return; }
+        e.preventDefault();
+      });
+      check.state.onchange = function () {
+        check.queue = [];
+        check.current = null;
+        check.empty = false;
+        check.box.textContent = '';
+        checkFill();
+      };
+      function checkStart() {
+        call({ action: 'confirm_progress' }).then(function (r) {
+          if (!r.progress) { return; }
+          var states = Object.keys(r.progress.states).sort(function (a, b) {
+            return (b === 'MO') - (a === 'MO') || (a < b ? -1 : 1);
+          });
+          if (!states.length) { return; }
+          states.forEach(function (s) {
+            var o = el('option', s + ' (' + r.progress.states[s] + ' left)');
+            o.value = s;
+            check.state.appendChild(o);
+          });
+          checkCount(r.progress.today);
+          check.section.hidden = false;
+          checkFill();
+        });
+      }
+
       if (!token) {
         summary.textContent = 'Open this page from the link in your weekly email.';
         return;
       }
+      checkStart();
       call({ action: 'list' }).then(function (r) {
         if (r.error) {
           summary.textContent = ERRORS[r.error] || "Couldn't load the list. Try again in a minute.";
