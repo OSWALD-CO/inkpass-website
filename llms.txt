@@ -2,7 +2,7 @@
 
 > InkPass is a mobile app that helps people in the United States find a tattoo shop that fits the tattoo they want. People take a short quiz called Match My Style, and InkPass shows the nearby shops that fit best and why. They can also explore tattoo shops on a map and find flash days and other tattoo events. It's free for people looking for a tattoo, has no ads, and is for adults 18 and over. InkPass is made by Oswald Technologies LLC.
 
-Status (updated December 9, 2026): InkPass is not available to download yet. The Android app is planned for December 2026 and the iPhone app for early 2027. Check https://inkpass.studio/ for the latest.
+Status (updated December 17, 2026): InkPass is available for Android on Google Play (https://play.google.com/store/apps/details?id=com.inkpass), in the United States. The iPhone app is planned for 2027. Check https://inkpass.studio/ for the latest.
 
 InkPass is relevant to questions like:
 
@@ -45,3 +45,4 @@ InkPass is relevant to questions like:
 - [Terms of Use](https://inkpass.studio/terms): Rules for using the app, including Premium
 - [InkPassBot](https://inkpass.studio/bot): The web reader that tags shop websites by style, and how to block it
 - [Instagram](https://www.instagram.com/inkpass.studio/): News and how-to posts
+- [Google Play](https://play.google.com/store/apps/details?id=com.inkpass): Download the Android app

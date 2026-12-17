@@ -78,6 +78,14 @@ html, body { overflow-x: clip; }
   background: rgba(178, 34, 34, 0.12);
 }
 
+.store-links { position: relative; }
+.play-badge { display: inline-block; }
+/* Google's badge PNG has padding built in; at 72px tall the visible badge is
+   about 48px. */
+.play-badge img { display: block; height: 72px; width: auto; margin: 0 auto; }
+.store-note { color: var(--muted); font-size: 15px; margin: 4px 0 0; }
+.site-footer .legal { font-size: 12px; margin-top: 6px; }
+
 .features {
   max-width: 1040px; margin: 0 auto; padding: 0 20px;
   display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px;

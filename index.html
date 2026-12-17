@@ -32,6 +32,17 @@
       "sameAs": ["https://www.instagram.com/inkpass.studio/"]
     },
     {
+      "@type": "MobileApplication",
+      "@id": "https://inkpass.studio/#app",
+      "name": "InkPass: Find Tattoo Shops",
+      "operatingSystem": "Android",
+      "applicationCategory": "LifestyleApplication",
+      "installUrl": "https://play.google.com/store/apps/details?id=com.inkpass",
+      "url": "https://inkpass.studio/",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "publisher": { "@id": "https://inkpass.studio/#org" }
+    },
+    {
       "@type": "WebSite",
       "@id": "https://inkpass.studio/#website",
       "name": "InkPass",
@@ -67,7 +78,10 @@
       <img class="wordmark" src="/assets/wordmark.svg" alt="InkPass">
       <h1>Find the tattoo shop that fits your style.</h1>
       <p>Answer a few quick questions and InkPass points you to tattoo shops near you that actually do the kind of work you want.</p>
-      <span class="badge">Coming soon to Google Play and the App Store</span>
+      <div class="store-links">
+        <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.inkpass"><img src="/assets/google-play-badge.png" alt="Get it on Google Play" width="646" height="250"></a>
+        <p class="store-note">iPhone app coming soon.</p>
+      </div>
     </section>
 
     <section class="features">
@@ -132,6 +146,7 @@
       <a href="https://www.instagram.com/inkpass.studio/">Instagram</a>
     </nav>
     <p>© 2026 Oswald Technologies LLC · <a href="/support#contact">Contact us</a></p>
+    <p class="legal">Google Play and the Google Play logo are trademarks of Google LLC.</p>
   </footer>
 </body>
 </html>
