@@ -573,6 +573,13 @@
         summary.textContent = 'Open this page from the link in your weekly email.';
         return;
       }
+      // Read-only link for Meta's app reviewers: the Facebook Page lookup only.
+      if (token.indexOf('demo.') === 0) {
+        document.querySelector('h1').textContent = 'Facebook Page lookup';
+        summary.textContent = 'Read-only demo for Meta App Review. Nothing is saved from this page.';
+        fbToolStart();
+        return;
+      }
       checkStart();
       call({ action: 'list' }).then(function (r) {
         if (r.error) {
