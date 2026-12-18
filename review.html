@@ -32,6 +32,15 @@
     #check .item .actions button { min-width: 150px; }
     #check kbd { font: 600 13px var(--ui); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; margin-left: 6px; opacity: 0.8; }
     #check .yes { background: #2E7D32; border-color: #2E7D32; }
+    .fb { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; color: var(--text); }
+    .fb dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0; font-size: 15px; }
+    .fb dt { color: var(--muted); }
+    .fb dd { margin: 0; overflow-wrap: anywhere; }
+    .fb h4 { margin: 12px 0 0; font-size: 15px; }
+    .fb .tag { display: inline-block; border: 1px solid var(--crimson); border-radius: 999px; padding: 2px 10px; margin: 2px 6px 2px 0; font-size: 14px; }
+    .fb .tag.no { border-color: var(--border); color: var(--muted); }
+    .fb .note { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+    .fb button { margin: 4px 10px 0 0; }
   </style>
 </head>
 <body>
@@ -42,6 +51,15 @@
   <main class="doc">
     <h1>Shop review</h1>
     <p class="updated" id="summary" role="status">Loading…</p>
+    <section id="fbTool" hidden>
+      <h2>Facebook Page lookup</h2>
+      <p>Reads a Facebook Page's public "about" information through Meta's Graph API (Page Public Metadata Access): name, category, website and about text. InkPass keeps only the style tags it finds and the shop's own website or Instagram, never the Page text. Shops below that list a Facebook Page have a "Read Facebook Page" button that can save the result.</p>
+      <div class="item">
+        <div class="fields"><label>Facebook Page link<input id="fbUrl" placeholder="https://www.facebook.com/…" autocapitalize="off" spellcheck="false"></label></div>
+        <div class="actions"><button type="button" id="fbGo">Look up</button></div>
+        <div id="fbOut" role="status"></div>
+      </div>
+    </section>
     <section id="tips" hidden>
       <h2>Customer tips</h2>
       <p>Open each link and make sure it belongs to that shop (same name, city, address or phone). Only save it if you're sure: a shop's owner proves who they are through these links.</p>
@@ -201,6 +219,128 @@
         return span;
       }
 
+      var TAGS = {
+        realism: 'Realism', traditional: 'Traditional', neo_traditional: 'Neo-traditional', japanese: 'Japanese',
+        blackwork: 'Blackwork', geometric: 'Geometric', fine_line: 'Fine line', watercolor: 'Watercolor',
+        walk_ins: 'Walk-ins', flash: 'Flash', custom_design: 'Custom designs', color: 'Color',
+        black_and_grey: 'Black and grey', large_scale: 'Large pieces', cover_ups: 'Cover-ups',
+        specialty_placement: 'Specialty placement', beginner_friendly: 'First-timer friendly'
+      };
+      var FB_ERRORS = {
+        no_facebook: "That isn't a link to a Facebook Page.",
+        not_found: "Facebook didn't find that Page.",
+        needs_approval: "Meta hasn't approved reading other businesses' Pages yet (Page Public Metadata Access). Until then only Pages InkPass manages can be read.",
+        meta_token: 'Our Meta token needs renewing.',
+        meta_error: "Facebook didn't answer. Try again.",
+        nothing_found: 'The Page lists no website, Instagram or styles, so nothing was saved.',
+        expired: "This link has expired. Use the one in this week's email."
+      };
+
+      // What Meta returned, then what InkPass would keep from it.
+      function fbResult(out, r) {
+        out.textContent = '';
+        function list(rows) {
+          var dl = el('dl');
+          rows.forEach(function (row) {
+            if (!row[1]) { return; }
+            dl.appendChild(el('dt', row[0]));
+            var dd = el('dd');
+            if (typeof row[1] === 'string') { dd.textContent = row[1]; } else { dd.appendChild(row[1]); }
+            dl.appendChild(dd);
+          });
+          return dl;
+        }
+        var about = [r.page.about, r.page.description].filter(Boolean).join(' · ');
+        out.appendChild(el('h4', 'From Facebook'));
+        out.appendChild(list([
+          ['Page', r.page.link ? link(r.page.link, r.page.name) : r.page.name],
+          ['Category', r.page.categories.join(', ')],
+          ['Website field', r.page.website],
+          ['About', about.length > 400 ? about.slice(0, 400) + '…' : about]
+        ]));
+        var tags = el('span');
+        r.found.tags.forEach(function (t) {
+          var chip = el('span', (TAGS[t.tag] || t.tag) + (t.negative ? ': no' : '') + ' ("' + t.evidence + '")', 'tag' + (t.negative ? ' no' : ''));
+          tags.appendChild(chip);
+        });
+        out.appendChild(el('h4', 'InkPass keeps'));
+        out.appendChild(list([
+          ['Own website', r.found.website ? link(r.found.website, r.found.website) : 'None listed'],
+          ['Instagram', r.found.instagram ? link('https://www.instagram.com/' + r.found.instagram + '/', '@' + r.found.instagram) : 'None listed'],
+          ['Quiz tags', r.found.tags.length ? tags : 'None found']
+        ]));
+      }
+
+      // On a shop card: read the shop's Page, then save tags + links if they look right.
+      function fbPanel(s) {
+        var box = el('div', '', 'fb');
+        var go = el('button', 'Read Facebook Page', 'quiet');
+        go.type = 'button';
+        var out = el('div');
+        var note = el('p', '', 'note');
+        note.setAttribute('role', 'status');
+        box.appendChild(go);
+        box.appendChild(note);
+        box.appendChild(out);
+        go.onclick = function () {
+          go.disabled = true;
+          note.textContent = 'Asking Facebook…';
+          call({ action: 'fb_lookup', shopId: s.id }).then(function (r) {
+            go.disabled = false;
+            if (r.error) { note.textContent = FB_ERRORS[r.error] || "That didn't work. Try again."; return; }
+            note.textContent = 'Check the name and city match before saving.';
+            fbResult(out, r);
+            var save = el('button', 'Save tags and links');
+            save.type = 'button';
+            save.onclick = function () {
+              save.disabled = true;
+              note.textContent = 'Saving…';
+              call({ action: 'fb_save', shopId: s.id }).then(function (x) {
+                if (!x.ok) {
+                  save.disabled = false;
+                  note.textContent = FB_ERRORS[x.error] || "That didn't save. Try again.";
+                  return;
+                }
+                var item = box.closest('.item');
+                var what = [x.saved.website, x.saved.instagram && '@' + x.saved.instagram, x.saved.tags && 'quiz tags'].filter(Boolean).join(', ');
+                item.querySelector('p.status').textContent = 'Saved from Facebook: ' + what + '.';
+                item.classList.add('done');
+                counted();
+              }).catch(function () {
+                save.disabled = false;
+                note.textContent = "That didn't save. Check your connection and try again.";
+              });
+            };
+            out.appendChild(save);
+          }).catch(function () {
+            go.disabled = false;
+            note.textContent = "That didn't work. Check your connection and try again.";
+          });
+        };
+        return box;
+      }
+
+      function fbToolStart() {
+        var input = document.getElementById('fbUrl');
+        var go = document.getElementById('fbGo');
+        var out = document.getElementById('fbOut');
+        function run() {
+          go.disabled = true;
+          out.textContent = 'Asking Facebook…';
+          call({ action: 'fb_lookup', pageUrl: input.value }).then(function (r) {
+            go.disabled = false;
+            if (r.error) { out.textContent = FB_ERRORS[r.error] || "That didn't work. Try again."; return; }
+            fbResult(out, r);
+          }).catch(function () {
+            go.disabled = false;
+            out.textContent = "That didn't work. Check your connection and try again.";
+          });
+        }
+        go.onclick = run;
+        input.onkeydown = function (e) { if (e.key === 'Enter') { run(); } };
+        document.getElementById('fbTool').hidden = false;
+      }
+
       function tipCard(parent, t) {
         var dismiss = { label: 'Not right', quiet: true, body: { action: 'dismiss', tipId: t.id }, done: 'Dismissed.' };
         var ig = t.instagram ? link('https://www.instagram.com/' + t.instagram + '/', 'Open @' + t.instagram) : null;
@@ -219,7 +359,7 @@
 
       function shopCard(parent, s) {
         card(parent, s.name,
-          [s.address, phone(s.phone), s.views ? 'Opened ' + s.views + (Number(s.views) === 1 ? ' time' : ' times') + ' in 4 weeks' : '', lookups(s)],
+          [s.address, phone(s.phone), s.views ? 'Opened ' + s.views + (Number(s.views) === 1 ? ' time' : ' times') + ' in 4 weeks' : '', lookups(s), s.facebook ? fbPanel(s) : null],
           { instagram: '', website: '' },
           [
             { label: 'Save', count: true, body: { action: 'save', shopId: s.id }, done: 'Saved.' },
@@ -443,6 +583,7 @@
           return (b === 'MO') - (a === 'MO') || (a < b ? -1 : 1);
         });
         r.closed = r.closed || [];
+        fbToolStart();
         summary.textContent = r.tips.length + states.length + r.closed.length ? 'Everything you save goes live right away.' : 'Nothing to review right now.';
         states.forEach(function (s) {
           var o = el('option', s + ' (' + r.progress.states[s] + ' left)');
